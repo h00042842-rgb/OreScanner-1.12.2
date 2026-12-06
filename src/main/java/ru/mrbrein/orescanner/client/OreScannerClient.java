@@ -110,6 +110,22 @@ public final class OreScannerClient {
             cycleOre(minecraft);
         }
 
+        if (enabled) {
+            BlockPos currentPosition = minecraft.player.getPosition();
+            OreDefinition selected = oreRegistry.getEntry(selectedOreIndex);
+
+            boolean playerChangedBlock = lastScanCenter == null || !lastScanCenter.equals(currentPosition);
+            boolean targetWasRemoved = targetBlock != null && selected != null
+                    && minecraft.world.isBlockLoaded(targetBlock, false)
+                    && !selected.matches(minecraft.world.getBlockState(targetBlock));
+
+            // Re-scan synchronously on the same tick when the player enters another block
+            // or the previously detected ore is removed/replaced. No scan-job queue or wait timer.
+            if (playerChangedBlock || targetWasRemoved) {
+                scanImmediately(minecraft);
+            }
+        }
+
         boolean rightMouseDown = minecraft.currentScreen == null && Mouse.isButtonDown(1);
         if (enabled && rightMouseDown && !previousRightMouseState) {
             emitDirectionalParticles(minecraft);
@@ -118,20 +134,6 @@ public final class OreScannerClient {
 
         if (!enabled) {
             return;
-        }
-
-        BlockPos currentPosition = minecraft.player.getPosition();
-        OreDefinition selected = oreRegistry.getEntry(selectedOreIndex);
-
-        boolean playerChangedBlock = lastScanCenter == null || !lastScanCenter.equals(currentPosition);
-        boolean targetWasRemoved = targetBlock != null && selected != null
-                && minecraft.world.isBlockLoaded(targetBlock, false)
-                && !selected.matches(minecraft.world.getBlockState(targetBlock));
-
-        // Re-scan synchronously on the same tick when the player enters another block
-        // or the previously detected ore is removed/replaced. No scan-job queue or wait timer.
-        if (playerChangedBlock || targetWasRemoved) {
-            scanImmediately(minecraft);
         }
 
         ticksSinceAutomaticParticle++;
