@@ -7,7 +7,6 @@ import java.io.File;
 public final class ScannerConfig {
     private static Configuration configuration;
     private static int searchRadius = 32;
-    private static int scanBudgetPerTick = 4096;
     private static int selectedOreIndex = 0;
 
     private ScannerConfig() {
@@ -25,10 +24,6 @@ public final class ScannerConfig {
                 "searchRadius", "general", 32, 4, 64,
                 "Maximum scan distance in blocks. Default: 32."
         );
-        scanBudgetPerTick = configuration.getInt(
-                "scanBudgetPerTick", "general", 4096, 256, 16384,
-                "Maximum number of candidate block positions checked per client tick."
-        );
         selectedOreIndex = configuration.getInt(
                 "selectedOreIndex", "client", 0, 0, 100000,
                 "Index of the selected ore in ores.txt. Updated automatically."
@@ -41,10 +36,6 @@ public final class ScannerConfig {
 
     public static int getSearchRadius() {
         return searchRadius;
-    }
-
-    public static int getScanBudgetPerTick() {
-        return scanBudgetPerTick;
     }
 
     public static int getSelectedOreIndex() {
