@@ -1,0 +1,18 @@
+# Ore Scanner ore list (UTF-8)
+# Format: registry_name|metadata|display_name
+# Use * to match every metadata variant of a block.
+# Lines beginning with # are comments.
+#
+# Vanilla Minecraft 1.12.2 ores:
+minecraft:coal_ore|*|Угольная руда
+minecraft:iron_ore|*|Железная руда
+minecraft:gold_ore|*|Золотая руда
+minecraft:redstone_ore|*|Редстоуновая руда
+minecraft:lapis_ore|*|Лазуритовая руда
+minecraft:diamond_ore|*|Алмазная руда
+minecraft:emerald_ore|*|Изумрудная руда
+minecraft:quartz_ore|*|Кварцевая руда
+#
+# Example for a block from another mod:
+# examplemod:copper_ore|*|Медная руда
+# examplemod:ore_block|2|Руда с метаданными 2
