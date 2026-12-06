@@ -37,8 +37,6 @@ public final class OreScannerClient {
     private World activeWorld;
     private BlockPos targetBlock;
     private BlockPos lastScanCenter;
-    private ScanJob scanJob;
-    private long nextScanTime;
 
     public OreScannerClient(OreRegistry oreRegistry) {
         this.oreRegistry = oreRegistry;
@@ -59,13 +57,14 @@ public final class OreScannerClient {
         if (count == 0) {
             selectedOreIndex = 0;
             targetBlock = null;
-            scanJob = null;
+            lastScanCenter = null;
         } else {
             selectedOreIndex = Math.min(selectedOreIndex, count - 1);
             ScannerConfig.setSelectedOreIndex(selectedOreIndex);
+
             Minecraft minecraft = Minecraft.getMinecraft();
             if (enabled && minecraft.world != null && minecraft.player != null) {
-                startScan(minecraft);
+                scanImmediately(minecraft);
             }
         }
 
@@ -83,7 +82,6 @@ public final class OreScannerClient {
             enabled = false;
             activeWorld = null;
             targetBlock = null;
-            scanJob = null;
             lastScanCenter = null;
             previousRightMouseState = false;
             return;
@@ -92,19 +90,19 @@ public final class OreScannerClient {
         if (activeWorld != minecraft.world) {
             activeWorld = minecraft.world;
             targetBlock = null;
-            scanJob = null;
             lastScanCenter = null;
-            nextScanTime = 0L;
             ticksSinceAutomaticParticle = 0;
         }
 
         while (toggleKey.isPressed()) {
             enabled = !enabled;
             ticksSinceAutomaticParticle = 0;
+
             if (enabled) {
-                startScan(minecraft);
+                scanImmediately(minecraft);
             } else {
-                scanJob = null;
+                targetBlock = null;
+                lastScanCenter = null;
             }
         }
 
@@ -123,15 +121,18 @@ public final class OreScannerClient {
         }
 
         BlockPos currentPosition = minecraft.player.getPosition();
-        if (scanJob != null && hasMoved(scanJob.center, currentPosition, 16.0D)) {
-            startScan(minecraft);
-        } else if (scanJob == null &&
-                (lastScanCenter == null || hasMoved(lastScanCenter, currentPosition, 16.0D)
-                        || minecraft.world.getTotalWorldTime() >= nextScanTime)) {
-            startScan(minecraft);
-        }
+        OreDefinition selected = oreRegistry.getEntry(selectedOreIndex);
 
-        processScan(minecraft);
+        boolean playerChangedBlock = lastScanCenter == null || !lastScanCenter.equals(currentPosition);
+        boolean targetWasRemoved = targetBlock != null && selected != null
+                && minecraft.world.isBlockLoaded(targetBlock, false)
+                && !selected.matches(minecraft.world.getBlockState(targetBlock));
+
+        // Re-scan synchronously on the same tick when the player enters another block
+        // or the previously detected ore is removed/replaced. No scan-job queue or wait timer.
+        if (playerChangedBlock || targetWasRemoved) {
+            scanImmediately(minecraft);
+        }
 
         ticksSinceAutomaticParticle++;
         if (ticksSinceAutomaticParticle >= AUTO_PARTICLE_INTERVAL_TICKS) {
@@ -158,8 +159,6 @@ public final class OreScannerClient {
         if (targetBlock != null) {
             double distance = Math.sqrt(minecraft.player.getDistanceSqToCenter(targetBlock));
             distanceText = String.format(Locale.ROOT, "Расстояние: %.1f блоков", distance);
-        } else if (scanJob != null) {
-            distanceText = "Расстояние: поиск...";
         } else {
             distanceText = "Расстояние: не обнаружена";
         }
@@ -188,69 +187,89 @@ public final class OreScannerClient {
         if (count == 0) {
             selectedOreIndex = 0;
             targetBlock = null;
-            scanJob = null;
+            lastScanCenter = null;
             return;
         }
 
         selectedOreIndex = (selectedOreIndex + 1) % count;
         ScannerConfig.setSelectedOreIndex(selectedOreIndex);
         targetBlock = null;
-        scanJob = null;
-        nextScanTime = 0L;
+        lastScanCenter = null;
 
         if (enabled) {
-            startScan(minecraft);
+            scanImmediately(minecraft);
         }
     }
 
-    private void startScan(Minecraft minecraft) {
+    /**
+     * Searches the complete configured sphere in one client tick.
+     * The mutable position avoids creating a BlockPos object for every inspected block.
+     * Only already-loaded chunks are inspected; this method never loads chunks.
+     */
+    private void scanImmediately(Minecraft minecraft) {
         OreDefinition selected = oreRegistry.getEntry(selectedOreIndex);
+        BlockPos center = minecraft.player.getPosition();
+        lastScanCenter = center;
         targetBlock = null;
-        lastScanCenter = minecraft.player.getPosition();
 
         if (selected == null) {
-            scanJob = null;
             return;
         }
 
-        scanJob = new ScanJob(
-                minecraft.player,
-                ScannerConfig.getSearchRadius(),
-                selected
-        );
-    }
+        World world = minecraft.world;
+        int radius = ScannerConfig.getSearchRadius();
+        int radiusSquared = radius * radius;
 
-    private void processScan(Minecraft minecraft) {
-        if (scanJob == null) {
-            return;
-        }
+        double originX = minecraft.player.posX;
+        double originY = minecraft.player.posY + minecraft.player.getEyeHeight();
+        double originZ = minecraft.player.posZ;
+        double bestDistanceSquared = Double.MAX_VALUE;
+        BlockPos bestPosition = null;
 
-        int budget = ScannerConfig.getScanBudgetPerTick();
-        for (int checked = 0; checked < budget; checked++) {
-            BlockPos position = scanJob.nextPosition();
-            if (position == null) {
-                targetBlock = scanJob.bestBlock;
-                scanJob = null;
-                nextScanTime = minecraft.world.getTotalWorldTime() + 12L;
-                return;
-            }
+        BlockPos.MutableBlockPos mutablePosition = new BlockPos.MutableBlockPos();
 
-            if (!minecraft.world.isBlockLoaded(position, false)) {
+        for (int offsetX = -radius; offsetX <= radius; offsetX++) {
+            int remainingAfterX = radiusSquared - offsetX * offsetX;
+            if (remainingAfterX < 0) {
                 continue;
             }
 
-            if (scanJob.definition.matches(minecraft.world.getBlockState(position))) {
-                double dx = position.getX() + 0.5D - scanJob.originX;
-                double dy = position.getY() + 0.5D - scanJob.originY;
-                double dz = position.getZ() + 0.5D - scanJob.originZ;
-                double distanceSq = dx * dx + dy * dy + dz * dz;
+            for (int offsetZ = -radius; offsetZ <= radius; offsetZ++) {
+                int remainingAfterZ = remainingAfterX - offsetZ * offsetZ;
+                if (remainingAfterZ < 0) {
+                    continue;
+                }
 
-                if (distanceSq < scanJob.bestDistanceSq) {
-                    scanJob.bestDistanceSq = distanceSq;
-                    scanJob.bestBlock = position.toImmutable();
+                int maxY = (int) Math.floor(Math.sqrt(remainingAfterZ));
+                for (int offsetY = -maxY; offsetY <= maxY; offsetY++) {
+                    mutablePosition.setPos(
+                            center.getX() + offsetX,
+                            center.getY() + offsetY,
+                            center.getZ() + offsetZ
+                    );
+
+                    if (!world.isBlockLoaded(mutablePosition, false)) {
+                        continue;
+                    }
+
+                    if (!selected.matches(world.getBlockState(mutablePosition))) {
+                        continue;
+                    }
+
+                    double dx = mutablePosition.getX() + 0.5D - originX;
+                    double dy = mutablePosition.getY() + 0.5D - originY;
+                    double dz = mutablePosition.getZ() + 0.5D - originZ;
+                    double distanceSquared = dx * dx + dy * dy + dz * dz;
+
+                    if (distanceSquared < bestDistanceSquared) {
+                        bestDistanceSquared = distanceSquared;
+                        bestPosition = mutablePosition.toImmutable();
+                    }
                 }
             }
         }
+
+        targetBlock = bestPosition;
     }
 
     private void emitDirectionalParticles(Minecraft minecraft) {
@@ -295,77 +314,6 @@ public final class OreScannerClient {
                         direction.z * 0.015D
                 );
             }
-        }
-    }
-
-    private static boolean hasMoved(BlockPos first, BlockPos second, double maxDistanceSq) {
-        double dx = first.getX() - second.getX();
-        double dy = first.getY() - second.getY();
-        double dz = first.getZ() - second.getZ();
-        return dx * dx + dy * dy + dz * dz > maxDistanceSq;
-    }
-
-    private static final class ScanJob {
-        private final BlockPos center;
-        private final int radiusSq;
-        private final OreDefinition definition;
-        private final double originX;
-        private final double originY;
-        private final double originZ;
-
-        private int x;
-        private int z;
-        private int y;
-        private int maxY;
-        private boolean columnInitialized;
-
-        private BlockPos bestBlock;
-        private double bestDistanceSq = Double.MAX_VALUE;
-
-        private ScanJob(net.minecraft.entity.player.EntityPlayer player, int radius, OreDefinition definition) {
-            this.center = player.getPosition();
-            this.radiusSq = radius * radius;
-            this.definition = definition;
-            this.originX = player.posX;
-            this.originY = player.posY + player.getEyeHeight();
-            this.originZ = player.posZ;
-            this.x = -radius;
-            this.z = -radius;
-        }
-
-        private BlockPos nextPosition() {
-            int radius = (int) Math.sqrt(radiusSq);
-            while (x <= radius) {
-                if (z > radius) {
-                    x++;
-                    z = -radius;
-                    columnInitialized = false;
-                    continue;
-                }
-
-                int horizontalDistanceSq = x * x + z * z;
-                if (horizontalDistanceSq > radiusSq) {
-                    z++;
-                    columnInitialized = false;
-                    continue;
-                }
-
-                if (!columnInitialized) {
-                    maxY = (int) Math.floor(Math.sqrt(radiusSq - horizontalDistanceSq));
-                    y = -maxY;
-                    columnInitialized = true;
-                }
-
-                if (y <= maxY) {
-                    int currentY = y++;
-                    return center.add(x, currentY, z);
-                }
-
-                z++;
-                columnInitialized = false;
-            }
-
-            return null;
         }
     }
 }
