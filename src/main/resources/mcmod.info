@@ -1,0 +1,12 @@
+[
+{
+  "modid": "orescanner",
+  "name": "Ore Scanner",
+  "description": "Client-side directional ore detector with a configurable ore list.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "https://github.com/h00042842-rgb/OreScanner-1.12.2",
+  "authorList": ["Mr.Brein"],
+  "credits": "Created for Minecraft Forge 1.12.2"
+}
+]
