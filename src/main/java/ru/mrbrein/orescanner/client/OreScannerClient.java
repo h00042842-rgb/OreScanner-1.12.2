@@ -288,7 +288,7 @@ public final class OreScannerClient {
             if (minecraft.world.isBlockLoaded(particlePosition, false)
                     && minecraft.world.isAirBlock(particlePosition)) {
                 minecraft.world.spawnParticle(
-                        EnumParticleTypes.CRIT,
+                        EnumParticleTypes.END_ROD,
                         x, y, z,
                         direction.x * 0.015D,
                         direction.y * 0.015D,
