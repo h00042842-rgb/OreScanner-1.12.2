@@ -51,7 +51,7 @@
 
 ## Сборка из исходников
 
-Проект использует ForgeGradle 2.3 и Gradle 4.10.3. Требуется JDK 8.
+Проект использует ForgeGradle 3 и Gradle 5.6.4. Требуется JDK 8.
 
     gradle --no-daemon clean build
 
