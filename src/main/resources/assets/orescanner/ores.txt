@@ -8,6 +8,7 @@ minecraft:coal_ore|*|Угольная руда
 minecraft:iron_ore|*|Железная руда
 minecraft:gold_ore|*|Золотая руда
 minecraft:redstone_ore|*|Редстоуновая руда
+minecraft:lit_redstone_ore|*|Редстоуновая руда
 minecraft:lapis_ore|*|Лазуритовая руда
 minecraft:diamond_ore|*|Алмазная руда
 minecraft:emerald_ore|*|Изумрудная руда
