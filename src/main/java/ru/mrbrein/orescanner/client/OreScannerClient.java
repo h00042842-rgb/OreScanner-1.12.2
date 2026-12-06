@@ -266,7 +266,7 @@ public final class OreScannerClient {
         );
 
         Vec3d direction = target.subtract(start);
-        double distance = direction.lengthVector();
+        double distance = Math.sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         if (distance < 0.35D) {
             return;
         }
