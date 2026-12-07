@@ -6,7 +6,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 /**
- * Ore scanner's softer, larger variation of the vanilla End Rod particle.
+ * A smaller, dimmer variation of the vanilla End Rod particle.
  * The original particle motion, animation and lifetime are retained.
  */
 @SideOnly(Side.CLIENT)
@@ -18,8 +18,8 @@ public final class OreScannerParticle extends ParticleEndRod {
     ) {
         super(world, x, y, z, motionX, motionY, motionZ);
 
-        this.particleScale *= 2.0F;
-        this.setRBGColorF(0.80F, 0.80F, 0.80F);
-        this.setAlphaF(0.60F);
+        this.particleScale *= 0.65F;
+        this.setRBGColorF(0.62F, 0.62F, 0.62F);
+        this.setAlphaF(0.38F);
     }
 }
