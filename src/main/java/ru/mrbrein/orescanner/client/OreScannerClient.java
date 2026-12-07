@@ -3,7 +3,6 @@ package ru.mrbrein.orescanner.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -308,13 +307,13 @@ public final class OreScannerClient {
 
             if (minecraft.world.isBlockLoaded(particlePosition, false)
                     && minecraft.world.isAirBlock(particlePosition)) {
-                minecraft.world.spawnParticle(
-                        EnumParticleTypes.END_ROD,
+                minecraft.effectRenderer.addEffect(new OreScannerParticle(
+                        minecraft.world,
                         x, y, z,
                         direction.x * 0.015D,
                         direction.y * 0.015D,
                         direction.z * 0.015D
-                );
+                ));
             }
         }
     }
